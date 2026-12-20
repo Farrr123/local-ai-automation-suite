@@ -1,0 +1,375 @@
+{
+  "updatedAt": "2026-12-19T22:09:29.989Z",
+  "createdAt": "2026-12-19T20:56:35.569Z",
+  "id": "jWwqrvNB352JMpAT",
+  "name": "Private Company RAG",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8a95ee0a-7168-4a40-b32e-90e7447b731b",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/files/company_docs/*",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "c31ae74d-fa86-44e8-8a75-6c2f74d545e7",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "company_kb",
+          "mode": "list",
+          "cachedResultName": "company_kb"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        16
+      ],
+      "id": "eeb2a4c4-f430-458f-bbe9-1f3facef455a",
+      "name": "Qdrant Vector Store",
+      "credentials": {
+        "qdrantApi": {
+          "id": "lg3ZMWSZm5slPGis",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "qwen3-embed:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        496,
+        224
+      ],
+      "id": "2c829511-1286-4e79-8433-ae1cc3dd3057",
+      "name": "Embeddings Ollama",
+      "credentials": {
+        "ollamaApi": {
+          "id": "8BvIox16vd08Qi1l",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "textSplittingMode": "custom",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        624,
+        272
+      ],
+      "id": "c821d9c7-7d4d-4083-a9a0-4cd08337a91c",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "chunkSize": 400,
+        "chunkOverlap": 80,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        736,
+        368
+      ],
+      "id": "4207784c-d103-4178-862f-78e776746e95",
+      "name": "Recursive Character Text Splitter"
+    },
+    {
+      "parameters": {
+        "public": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -32,
+        496
+      ],
+      "id": "eeec5bd6-a5d0-4f65-8e03-aeb4cb298666",
+      "name": "When chat message received",
+      "webhookId": "e6631437-5bfb-4909-ae17-7b9e2edfa08d"
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "company_kb",
+          "mode": "list",
+          "cachedResultName": "company_kb"
+        },
+        "prompt": "={{ $json.chatInput }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.4,
+      "position": [
+        192,
+        512
+      ],
+      "id": "eaf7a360-bcca-4753-b357-0ecac8b0aa0a",
+      "name": "Qdrant Vector Store1",
+      "credentials": {
+        "qdrantApi": {
+          "id": "lg3ZMWSZm5slPGis",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "qwen3-embed:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        288,
+        720
+      ],
+      "id": "7b106526-8d33-46f6-ba3c-df5e082a93dd",
+      "name": "Embeddings Ollama1",
+      "credentials": {
+        "ollamaApi": {
+          "id": "8BvIox16vd08Qi1l",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst question = $('When chat message received').first().json.chatInput;\n\n// فلتر تشابه لمنع استرجاع فقرات ملهاش علاقة بالسؤال\nconst relevant = items.filter(item => (item.json.score ?? 1) >= 0.30);\n\nconst context = relevant.length > 0\n  ? relevant.map((item, i) => {\n      const text = item.json.document?.pageContent || item.json.pageContent || \"\";\n      const score = item.json.score ? item.json.score.toFixed(2) : \"N/A\";\n      return `[فقرة ${i + 1} - تطابق ${score}]:\\n${text}`;\n    }).join(\"\\n\\n---\\n\\n\")\n  : \"لا توجد أي معلومات مطابقة في وثائق الشركة.\";\n\nreturn [{ json: { question, context, matches_found: relevant.length } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        544,
+        512
+      ],
+      "id": "5f1ce000-132f-4e7d-baae-829dc2ddb4a9",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=أنت مساعد داخلي رسمي للشركة. أجب على سؤال المستخدم بالاعتماد الحرفي والوحيد على \"الوثائق المتاحة\" فقط.\n\nقواعد صارمة لا تقبل الاستثناء:\n1. يُمنع منعاً باتاً التأليف أو الاستنتاج أو استخدام أي معلومات من خارج الوثائق.\n2. إذا لم تجد الإجابة الصريحة داخل الوثائق المتاحة، رد بهذه الجملة فقط: \"عذراً، هذه المعلومة غير موجودة في وثائق الشركة الرسمية، يرجى مراجعة الإدارة.\"\n3. اذكر الأرقام والشروط بدقة وبشكل مباشر.\n\nالوثائق المتاحة:\n{{ $json.context }}\n\nسؤال المستخدم:\n{{ $json.question }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        768,
+        512
+      ],
+      "id": "b58ffe44-23a2-46e0-9731-5eb77dc7ee9a",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "qwen3.5-local:latest",
+        "options": {
+          "think": false,
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        704,
+        720
+      ],
+      "id": "8d1035e0-d90d-42ff-aa31-74d14b5e68c9",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "8BvIox16vd08Qi1l",
+          "name": "Ollama account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Qdrant Vector Store1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "03b4e1ab-7b1c-4b64-8610-ae95f1f6e7ec",
+  "activeVersionId": "03b4e1ab-7b1c-4b64-8610-ae95f1f6e7ec",
+  "versionCounter": 37,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-19T20:56:35.572Z",
+      "createdAt": "2026-12-19T20:56:35.572Z",
+      "role": "workflow:owner",
+      "workflowId": "jWwqrvNB352JMpAT",
+      "projectId": "WpZ4wQFvMRxNwiuV",
+      "project": {
+        "updatedAt": "2026-12-19T20:05:18.013Z",
+        "createdAt": "2026-12-19T19:56:02.965Z",
+        "id": "WpZ4wQFvMRxNwiuV",
+        "name": "Fady Hany <saad.hany.official@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "1a27ae3a-2695-43a0-b9ee-b111b58c02e2"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 03b4e1ab",
+    "description": ""
+  }
+}

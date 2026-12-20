@@ -1,0 +1,249 @@
+{
+  "updatedAt": "2026-12-19T20:45:12.732Z",
+  "createdAt": "2026-12-19T20:30:20.563Z",
+  "id": "DP6dGci0h0fYw4US",
+  "name": "AI Order Extractor",
+  "description": null,
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "15a73c95-a513-4c81-bc1e-26099b88be70",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/files/raw_orders.txt",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "11490550-0cc7-4159-a789-14348426ea51",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "3250e2ed-112a-49f4-a79c-fbbbb17e4554",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=استخرج جميع الطلبات من النص التالي وحولها إلى JSON Array فقط بدون أي كلام إضافي أو شرح.\nاستخدم هذه المفاتيح الإنجليزية فقط لكل طلب:\ncustomer_name, phone, product, quantity, total_price, city, notes\n\nقواعد:\n- حول جميع الأرقام العربية إلى أرقام إنجليزية (مثل 011 بدلاً من ٠١١).\n- احسب total_price كرقم فقط (السعر الإجمالي للطلب).\n- لو مفيش ملاحظات اكتب \"لا يوجد\".\n\nالنص:\n{{ $json.data }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        672,
+        0
+      ],
+      "id": "ea760e55-206d-4904-bfb3-147dced2bc9d",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "qwen3.5-local:latest",
+        "options": {
+          "think": false,
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        608,
+        208
+      ],
+      "id": "9a574cc2-5753-4fd4-8149-809792c8b144",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "8BvIox16vd08Qi1l",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.text || $input.first().json.output || \"\";\nconst match = raw.match(/\\[[\\s\\S]*\\]/);\nif (!match) throw new Error(\"الموديل مطلعش JSON سليم: \" + raw);\nconst orders = JSON.parse(match[0]);\n\nreturn orders.map(order => ({\n  json: {\n    ...order,\n    phone: order.phone ? `+20${String(order.phone).replace(/^0+/, '')}` : \"\",\n    notes: order.notes && String(order.notes).trim() !== \"\" ? order.notes : \"لا يوجد\"\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        0
+      ],
+      "id": "fcf20153-3ecb-4787-8273-3de5c19416c1",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        1248,
+        0
+      ],
+      "id": "59be2482-a950-412b-af7c-546476f4435d",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "/files/clean_orders.xlsx",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        1472,
+        0
+      ],
+      "id": "9dc14d6a-8cd4-4dbf-8194-a573b21e2973",
+      "name": "Read/Write Files from Disk1"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "d7bbc5ae-3774-45ed-920a-e065ff3e6472",
+  "activeVersionId": null,
+  "versionCounter": 19,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-12-19T20:30:20.564Z",
+      "createdAt": "2026-12-19T20:30:20.564Z",
+      "role": "workflow:owner",
+      "workflowId": "DP6dGci0h0fYw4US",
+      "projectId": "WpZ4wQFvMRxNwiuV",
+      "project": {
+        "updatedAt": "2026-12-19T20:05:18.013Z",
+        "createdAt": "2026-12-19T19:56:02.965Z",
+        "id": "WpZ4wQFvMRxNwiuV",
+        "name": "Fady Hany <saad.hany.official@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "1a27ae3a-2695-43a0-b9ee-b111b58c02e2"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}
